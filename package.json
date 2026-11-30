@@ -13,7 +13,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "chat": "tsx src/dev/chat.ts"
+    "chat": "tsx src/dev/chat.ts",
+    "preview:cv": "tsx src/dev/preview-cv.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
