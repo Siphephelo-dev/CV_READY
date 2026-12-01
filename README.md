@@ -8,10 +8,11 @@ Node.js + TypeScript backend for a WhatsApp bot that walks job seekers through b
 - Commands at any time: `DELETE` / `SUSA`, `EDIT` / `HLELA`, `RESTART` / `QALA`, `HELP` / `USIZO`
 - English and isiZulu (other languages fall back to English and are recorded for later)
 - Supabase (Postgres) for the CV data, Redis for the live conversation
+- AI rewrite of work experience (Claude Haiku): the user's own words, in English or isiZulu, become professional English CV bullets they can accept, change or decline
 - A terminal simulator so you can test without WhatsApp
-- 23 automated tests
+- 43 automated tests
 
-**Not built yet (next steps):** PDF generation, AI rewrite of experience, voice notes, WhatsApp Flows forms.
+**Not built yet (next steps):** PDF generation, voice notes, WhatsApp Flows forms.
 
 ---
 
@@ -31,8 +32,9 @@ Node.js + TypeScript backend for a WhatsApp bot that walks job seekers through b
                                    machine.ts        4. PURE function: (session, input) → (new session, replies, effects)
                                        │
                                        ▼
-                                   engine.ts         5. apply effects        (Supabase: consent, save section, delete)
-                                       │             6. save session, send replies
+                                   engine.ts         5. AI effect? call Claude (ai/rewriter.ts), then step() again with the result
+                                       │             6. apply effects        (Supabase: consent, save section, delete)
+                                       │             7. save session, send replies
                                        ▼
  Meta Cloud API ◀──POST /messages── client.ts
 ```
@@ -47,9 +49,12 @@ Node.js + TypeScript backend for a WhatsApp bot that walks job seekers through b
 
 ```
 src/
-  index.ts                 starts everything (real Redis, Supabase, WhatsApp)
+  index.ts                 starts everything (real Redis, Supabase, WhatsApp, AI)
   config.ts                validates environment variables
   server.ts                Fastify: GET/POST /webhook, /health
+  ai/
+    rewriter.ts            CvRewriter interface + Claude Haiku implementation (the only file that calls the AI)
+    prompts.ts             the instructions given to the model
   whatsapp/
     parse.ts               Meta webhook JSON → InboundMessage
     signature.ts           X-Hub-Signature-256 check
@@ -78,7 +83,7 @@ test/                      vitest tests
 | Start | `LANGUAGE` → `CONSENT` | List menu with 6 languages; consent buttons: agree / read more / no thanks |
 | Details | `DETAILS_FIRST_NAME` → `SURNAME` → `AREA` → `EMAIL` | Phone number comes from WhatsApp itself. Email can be skipped |
 | Education | `EDU_MATRIC` → `EDU_SCHOOL` → `EDU_YEAR` (or `EDU_HIGHEST_GRADE`) → `EDU_MORE` ⇄ `EDU_EXTRA_NAME` → `EDU_EXTRA_YEAR` | Up to 5 courses/certificates |
-| Experience | `EXP_HAS` → `EXP_TITLE` → `EXP_PLACE` → `EXP_DATES` → `EXP_DESCRIPTION` → `EXP_MORE` (loop) | "No" skips it kindly. Up to 5 jobs |
+| Experience | `EXP_HAS` → `EXP_TITLE` → `EXP_PLACE` → `EXP_DATES` → `EXP_DESCRIPTION` → `EXP_CONFIRM` → `EXP_MORE` (loop) | "No" skips it kindly. Up to 5 jobs. `EXP_CONFIRM` shows the AI version (skipped if AI is off or fails) |
 | Skills | `SKILLS` | Comma-separated, cleaned and de-duplicated |
 | References | `REF_ASK` → `REF_NAME` → `REF_PHONE` → `REF_RELATION` → `REF_MORE` (loop) | Or "on request". Up to 2 |
 | After | `REVIEW`, `EDIT_MENU`, `DELETE_CONFIRM` | EDIT replaces one section, then returns to review |
@@ -151,6 +156,27 @@ Send "Hi" from your phone to the test number. You should get the language menu.
 
 ---
 
+## AI rewrite of work experience
+
+After the user describes a job (`EXP_DESCRIPTION`), Claude Haiku turns their words into 2–4 professional English CV bullets.
+The user sees them in the same reply and taps **👍 Looks good**, **✏️ Change it** (re-type the description) or **Keep my words**.
+
+How it fits the design:
+- `machine.ts` stays pure. It returns a `rewriteExperience` effect and moves to `EXP_CONFIRM`.
+- `engine.ts` calls the AI (`src/ai/rewriter.ts`), then calls `step()` again with an internal `ai_rewrite` input carrying the bullets.
+- Accepted bullets are stored in `experiences.description_polished` (one per line); the raw answer stays in `description`.
+- If the AI is off, slow (5 s timeout, 1 retry, well inside the 15 s user lock) or returns junk, the user just continues with their own words.
+- Only the job (title, place, dates, description) is sent to the AI: never the name, phone number, email or references.
+
+Set it up:
+1. Get an API key at console.anthropic.com and put it in `.env` as `ANTHROPIC_API_KEY`. Without it the AI step is skipped.
+2. Run `supabase/migrations/20261201000000_save_polished_experience.sql` (SQL Editor or `supabase db push`).
+3. The consent text now mentions the AI, so `CONSENT_VERSION` defaults to `2026-12-v2`. Update it in your `.env` too.
+4. Try it locally: `ANTHROPIC_API_KEY=... npm run chat`.
+
+Before real users: test with 20–30 real answers (English, isiZulu and mixed) and check the model never adds things the user didn't say.
+Prompts live in `src/ai/prompts.ts`. The new isiZulu strings (`ai_polished`, `btn_looks_good`, …, and the AI line in `consent_more`) need a first-language review like the rest.
+
 ## Costs to keep in mind
 Every message the bot sends is billed by Meta after the monthly free allowance (see Meta's pricing page for the current South African rate). The bot already tries to keep message counts low:
 - prompts and hints are combined where possible
@@ -160,5 +186,5 @@ Later, WhatsApp Flows (in-chat forms) can collect the personal details in one me
 
 ## Where the next features plug in
 - **PDF CV:** add an effect after `completed` in `engine.ts`: render HTML → PDF, upload it to the Cloud API media endpoint, and send it as a `document` message (add a `document` variant to `Outgoing`).
-- **AI rewrite:** after `EXP_DESCRIPTION`, call the model in the engine (not the machine, which must stay pure), store the result in `experiences.description_polished`, and show it with "Looks good / Change it" buttons (add an `EXP_CONFIRM` state).
+- **More AI:** the same pattern (effect → engine calls `CvRewriter` → internal input back into `step()`) works for polishing skills or writing a short profile summary. Add a method to `CvRewriter` and a prompt to `prompts.ts`.
 - **Voice notes:** download the audio via the media URL in the webhook, transcribe it, and feed the text back in as a normal text input.

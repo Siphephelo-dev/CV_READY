@@ -1,3 +1,4 @@
+import type { CvRewriter, ExperienceInput } from "../src/ai/rewriter.js";
 import { Engine } from "../src/bot/engine.js";
 import type { Outgoing } from "../src/bot/types.js";
 import { MemoryCvRepository } from "../src/store/memory-repository.js";
@@ -7,8 +8,19 @@ import type { InboundInput } from "../src/whatsapp/parse.js";
 
 export const WA_ID = "27721234567";
 
+/** Predictable AI for tests: records every call and returns a fixed answer (or null / an error). */
+export class FakeRewriter implements CvRewriter {
+  calls: Array<{ job: ExperienceInput; languageHint?: string }> = [];
+  constructor(public reply: string[] | null | Error = ["Washed and dried customers' cars", "Handled cash payments"]) {}
+  async rewriteExperience(job: ExperienceInput, languageHint?: string) {
+    this.calls.push({ job, languageHint });
+    if (this.reply instanceof Error) throw this.reply;
+    return this.reply;
+  }
+}
+
 /** Drives the real Engine with in-memory stores and records everything the bot sends. */
-export function harness() {
+export function harness(opts: { ai?: CvRewriter } = {}) {
   const sent: Outgoing[] = [];
   const sender: MessageSender = {
     async send(_to, m) {
@@ -18,7 +30,7 @@ export function harness() {
   };
   const sessions = new MemorySessionStore();
   const repo = new MemoryCvRepository();
-  const engine = new Engine({ sessions, repo, sender, consentVersion: "test-v1" });
+  const engine = new Engine({ sessions, repo, sender, consentVersion: "test-v1", ai: opts.ai });
   let n = 0;
 
   const send = async (input: InboundInput) => {

@@ -6,6 +6,8 @@
  * by applying the returned effects. This makes the whole conversation easy to unit test.
  *
  * Flow: LANGUAGE → CONSENT → details → education → experience → skills → references → REVIEW
+ * AI: after EXP_DESCRIPTION the machine asks the engine (via a `rewriteExperience` effect) to polish the job
+ *     description. The engine calls the model and feeds the result back in as an `ai_rewrite` input.
  * Commands (any time): DELETE, EDIT, RESTART, HELP (+ isiZulu equivalents, see i18n.ts)
  */
 import { COMMANDS, LANGUAGES, t, type MsgKey } from "./i18n.js";
@@ -14,11 +16,11 @@ import {
   newSession,
   SECTION_ORDER,
   type Effect,
-  type InboundInput,
   type Outgoing,
   type Section,
   type Session,
   type State,
+  type StepInput,
   type StepResult,
 } from "./types.js";
 import { renderSummary } from "./summary.js";
@@ -117,6 +119,17 @@ export function prompt(s: Session): Outgoing {
       return text(t(L, "ask_exp_dates"));
     case "EXP_DESCRIPTION":
       return text(t(L, "ask_exp_description"));
+    case "EXP_CONFIRM":
+      return buttons(
+        s,
+        "ai_polished",
+        [
+          ["polish:yes", "btn_looks_good"],
+          ["polish:edit", "btn_change_it"],
+          ["polish:keep", "btn_keep_mine"],
+        ],
+        { bullets: bulletList(s.scratch.polished ?? "") },
+      );
     case "EXP_MORE":
       return buttons(
         s,
@@ -170,6 +183,14 @@ export function prompt(s: Session): Outgoing {
   }
 }
 
+/** "a\nb" → "• a\n• b" (polished bullets are stored one per line). */
+export const bulletList = (lines: string) =>
+  lines
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => `• ${l}`)
+    .join("\n");
+
 // ---------------------------------------------------------------------------
 // Input helpers
 // ---------------------------------------------------------------------------
@@ -181,7 +202,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
  * Also accepts typed answers that match an option's title ("yes", "Yebo") or its number ("1"),
  * because some phones/users type instead of tapping.
  */
-function choiceOf(s: Session, input: InboundInput): string | null {
+function choiceOf(s: Session, input: StepInput): string | null {
   if (input.kind === "button" || input.kind === "list") return input.id;
   if (input.kind !== "text") return null;
   const p = prompt(s);
@@ -193,9 +214,9 @@ function choiceOf(s: Session, input: InboundInput): string | null {
   return (byNumber ?? byTitle)?.id ?? null;
 }
 
-const textOf = (input: InboundInput) => (input.kind === "text" ? input.text : null);
+const textOf = (input: StepInput) => (input.kind === "text" ? input.text : null);
 
-function commandOf(input: InboundInput) {
+function commandOf(input: StepInput) {
   if (input.kind !== "text") return null;
   return COMMANDS[norm(input.text)] ?? null;
 }
@@ -258,9 +279,23 @@ class Step {
     this.effects.push({ type: "completed" });
     return this.goto("REVIEW");
   }
+
+  /** After a job is fully captured (and the AI step is done or skipped): ask for another, or move on at the limit. */
+  afterExperience(): StepResult {
+    if (this.s.draft.experience.length >= LIMITS.experience) {
+      this.say("exp_max", { max: LIMITS.experience });
+      return this.finishSection("experience");
+    }
+    return this.goto("EXP_MORE");
+  }
 }
 
-export function step(current: Session | null, waId: string, input: InboundInput): StepResult {
+export function step(current: Session | null, waId: string, input: StepInput): StepResult {
+  // An AI result for a conversation that has moved on (or was deleted) is simply dropped.
+  if (input.kind === "ai_rewrite" && current?.state !== "EXP_CONFIRM") {
+    return { session: current, replies: [], effects: [] };
+  }
+
   // First contact (or after DELETE): whatever they said, show the language menu.
   if (!current) return new Step(newSession(waId)).goto("LANGUAGE");
 
@@ -455,14 +490,48 @@ export function step(current: Session | null, waId: string, input: InboundInput)
         title: s.scratch.title ?? "",
         place: s.scratch.place ?? "",
         dates: s.scratch.dates ?? "",
-        description: v, // the AI rewrite step will add a polished version later
+        description: v,
+        descriptionPolished: null,
       });
       s.scratch = {};
-      if (d.experience.length >= LIMITS.experience) {
-        st.say("exp_max", { max: LIMITS.experience });
-        return st.finishSection("experience");
+      // Hand over to the engine: it calls the AI, then calls step() again with an `ai_rewrite` input.
+      // No reply yet, so the user gets the polished version in the same turn.
+      s.state = "EXP_CONFIRM";
+      st.effects.push({ type: "rewriteExperience", index: d.experience.length - 1 });
+      return st.done();
+    }
+    case "EXP_CONFIRM": {
+      const job = d.experience.at(-1);
+      if (!job) return st.goto("EXP_HAS");
+
+      if (input.kind === "ai_rewrite") {
+        // AI unavailable or unusable: keep their own words and carry on as if there were no AI step.
+        if (!input.bullets?.length || input.index !== d.experience.length - 1) return st.afterExperience();
+        s.scratch = { polished: input.bullets.join("\n") };
+        return st.goto("EXP_CONFIRM");
       }
-      return st.goto("EXP_MORE");
+      // Defensive: no suggestion to confirm (shouldn't happen), so don't trap the user here.
+      if (!s.scratch.polished) return st.afterExperience();
+
+      const id = choice();
+      if (id === "polish:yes") {
+        job.descriptionPolished = s.scratch.polished;
+        s.scratch = {};
+        return st.afterExperience();
+      }
+      if (id === "polish:keep") {
+        job.descriptionPolished = null;
+        s.scratch = {};
+        return st.afterExperience();
+      }
+      if (id === "polish:edit") {
+        // Re-ask only the description; keep title, place and dates.
+        d.experience.pop();
+        s.scratch = { title: job.title, place: job.place, dates: job.dates };
+        st.say("ai_change_hint");
+        return st.goto("EXP_DESCRIPTION");
+      }
+      return st.retry("use_buttons");
     }
     case "EXP_MORE": {
       const id = choice();

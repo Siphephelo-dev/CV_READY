@@ -23,7 +23,11 @@ export function renderSummary(s: Session): string {
 
   lines.push("", `*${t(L, "section_experience")}*`);
   if (experience.length === 0) lines.push(t(L, "label_none"));
-  for (const job of experience) lines.push(`• ${job.title}, ${job.place} (${job.dates})`);
+  for (const job of experience) {
+    lines.push(`• ${job.title}, ${job.place} (${job.dates})`);
+    // The AI-polished bullets, if the user accepted them. (The PDF should use the same rule.)
+    for (const b of (job.descriptionPolished ?? "").split("\n").filter(Boolean)) lines.push(`   – ${b}`);
+  }
 
   lines.push("", `*${t(L, "section_skills")}*`, skills.length ? skills.join(", ") : t(L, "label_none"));
 

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { Redis } from "ioredis";
+import { HaikuRewriter, NoopRewriter } from "./ai/rewriter.js";
 import { loadConfig } from "./config.js";
 import { Engine } from "./bot/engine.js";
 import { buildServer } from "./server.js";
@@ -30,8 +31,12 @@ const engine = new Engine({
     apiVersion: cfg.GRAPH_API_VERSION,
   }),
   consentVersion: cfg.CONSENT_VERSION,
+  ai: cfg.ANTHROPIC_API_KEY
+    ? new HaikuRewriter({ apiKey: cfg.ANTHROPIC_API_KEY, model: cfg.AI_MODEL, timeoutMs: cfg.AI_TIMEOUT_MS, log: app.log })
+    : new NoopRewriter(),
   log: app.log,
 });
+if (!cfg.ANTHROPIC_API_KEY) app.log.warn("ANTHROPIC_API_KEY not set: AI rewrite of experience is off");
 
 const shutdown = async (signal: string) => {
   app.log.info(`${signal} received, shutting down`);

@@ -2,9 +2,12 @@
  * Local chat simulator: talk to the bot in your terminal, no WhatsApp, Redis or Supabase needed.
  *   npm run chat
  * Type a number to tap a button / pick a list row. Type /state to see the session, /quit to exit.
+ * Set ANTHROPIC_API_KEY (in .env or the shell) to try the real AI rewrite; without it the AI step is skipped.
  */
+import "dotenv/config";
 import { createInterface } from "node:readline";
 import { stdin as input, stdout as output } from "node:process";
+import { HaikuRewriter, NoopRewriter } from "../ai/rewriter.js";
 import { Engine } from "../bot/engine.js";
 import type { Outgoing } from "../bot/types.js";
 import { MemoryCvRepository } from "../store/memory-repository.js";
@@ -35,11 +38,16 @@ const sender: MessageSender = {
 
 const sessions = new MemorySessionStore();
 const repo = new MemoryCvRepository();
-const engine = new Engine({ sessions, repo, sender, consentVersion: "dev" });
+const apiKey = process.env.ANTHROPIC_API_KEY;
+const ai = apiKey
+  ? new HaikuRewriter({ apiKey, model: process.env.AI_MODEL ?? "claude-haiku-5-5", log: console })
+  : new NoopRewriter();
+const engine = new Engine({ sessions, repo, sender, consentVersion: "dev", ai });
 const rl = createInterface({ input, output });
 let n = 0;
 
 console.log("CV Ready simulator. Say hi! (/state, /db, /voice, /quit)");
+console.log(apiKey ? "AI rewrite: ON (Claude)" : "AI rewrite: off (set ANTHROPIC_API_KEY to try it)");
 rl.setPrompt("\n\x1b[36m🧑 You:\x1b[0m ");
 rl.prompt();
 for await (const raw of rl) {

@@ -16,7 +16,12 @@ const schema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 
   REDIS_URL: z.string().default("redis://localhost:6379"),
-  CONSENT_VERSION: z.string().default("2026-11-v1"),
+  CONSENT_VERSION: z.string().default("2026-12-v2"),
+
+  // AI rewrite of work experience. Optional: without a key the bot keeps the user's own words.
+  ANTHROPIC_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  AI_MODEL: z.string().default("claude-haiku-5-5"),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
 });
 
 export type Config = z.infer<typeof schema>;

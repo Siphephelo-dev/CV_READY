@@ -103,7 +103,13 @@ export class SupabaseCvRepository implements CvRepository {
     };
     draft.experience = ((row.experiences ?? []) as any[])
       .sort(byPos)
-      .map((x) => ({ title: x.title, place: x.place, dates: x.dates, description: x.description }));
+      .map((x) => ({
+        title: x.title,
+        place: x.place,
+        dates: x.dates,
+        description: x.description,
+        descriptionPolished: x.description_polished ?? null,
+      }));
     draft.skills = one(row.skills)?.items ?? [];
     draft.references = ((row.cv_references ?? []) as any[])
       .sort(byPos)

@@ -16,7 +16,7 @@ const en = {
   consent:
     "Before we start 🔒\n\nWe'll save your answers only to build your CV. We never sell your information.\n\nYou can type DELETE at any time to erase everything.",
   consent_more:
-    "What we save: your name, area, phone number, education, work history, skills and references.\nWhy: to make and update your CV.\nWho sees it: only you, unless you later choose to share your CV with employers.\nHow long: until you type DELETE.",
+    "What we save: your name, area, phone number, education, work history, skills and references.\nWhy: to make and update your CV.\nWho sees it: only you, unless you later choose to share your CV with employers.\nHow long: until you type DELETE.\nAI: an AI tool helps write your work experience in professional English. It only sees your job details, never your name or phone number.",
   btn_agree: "✅ I agree",
   btn_read_more: "Read more",
   btn_no_thanks: "No thanks",
@@ -53,6 +53,11 @@ const en = {
   invalid_dates: "Please include at least one year, like: 2023 - 2025",
   ask_exp_description:
     "Tell me what you *did* there, in your own words. Don't worry about perfect English, we'll make it sound professional.",
+  ai_polished: "Here's how that could look on your CV ✨\n\n{bullets}\n\nShall we use this?",
+  btn_looks_good: "👍 Looks good",
+  btn_change_it: "✏️ Change it",
+  btn_keep_mine: "Keep my words",
+  ai_change_hint: "No problem. Tell me again what you did there, and add anything I missed.",
   exp_saved: "Saved ✅ *{title}*\n\nDo you want to add another job?",
   btn_add_another: "+ Add another",
   exp_none: "No problem! Lots of people are looking for their first job. We'll focus on your skills. 💪",
@@ -123,7 +128,7 @@ const zu: Record<MsgKey, string> = {
   consent:
     "Ngaphambi kokuthi siqale 🔒\n\nSizogcina izimpendulo zakho ukuze sakhe i-CV yakho kuphela. Asiyithengisi imininingwane yakho.\n\nBhala SUSA noma nini ukusula konke.",
   consent_more:
-    "Esikugcinayo: igama lakho, indawo, inombolo yocingo, imfundo, umlando womsebenzi, amakhono nabantu abakuncomayo.\nKungani: ukwenza nokubuyekeza i-CV yakho.\nObona yona: nguwe kuphela, ngaphandle uma ukhetha ukwabelana nabaqashi.\nIsikhathi: kuze kube ubhala SUSA.",
+    "Esikugcinayo: igama lakho, indawo, inombolo yocingo, imfundo, umlando womsebenzi, amakhono nabantu abakuncomayo.\nKungani: ukwenza nokubuyekeza i-CV yakho.\nObona yona: nguwe kuphela, ngaphandle uma ukhetha ukwabelana nabaqashi.\nIsikhathi: kuze kube ubhala SUSA.\nI-AI: ithuluzi le-AI lisiza ukubhala umsebenzi owake wawenza ngesiNgisi esisezingeni. Libona imininingwane yomsebenzi kuphela, alilibone igama lakho noma inombolo yakho.",
   btn_agree: "✅ Ngiyavuma",
   btn_read_more: "Funda kabanzi",
   btn_no_thanks: "Cha ngiyabonga",
@@ -160,6 +165,11 @@ const zu: Record<MsgKey, string> = {
   invalid_dates: "Sicela ufake okungenani unyaka owodwa, njengo: 2023 - 2025",
   ask_exp_description:
     "Ngitshele ukuthi *wawenzani* lapho, ngamazwi akho. Ungakhathazeki ngesiNgisi esiphelele, sizokwenza kuzwakale kahle.",
+  ai_polished: "Nakhu ukuthi kungabukeka kanjani ku-CV yakho ✨\n\n{bullets}\n\nSingakusebenzisa lokhu?",
+  btn_looks_good: "👍 Kuhle",
+  btn_change_it: "✏️ Shintsha",
+  btn_keep_mine: "Gcina amazwi ami",
+  ai_change_hint: "Kulungile. Phinda ungitshele ukuthi wawenzani lapho, wengeze noma yini engiyiphuthile.",
   exp_saved: "Kugciniwe ✅ *{title}*\n\nUfuna ukwengeza omunye umsebenzi?",
   btn_add_another: "+ Engeza omunye",
   exp_none: "Akunankinga! Abantu abaningi bafuna umsebenzi wabo wokuqala. Sizogxila emakhonweni akho. 💪",

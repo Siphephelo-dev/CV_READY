@@ -2,6 +2,14 @@ import type { InboundInput } from "../whatsapp/parse.js";
 
 export type { InboundInput };
 
+/**
+ * Inputs produced inside the engine, never by WhatsApp. The engine runs the AI, then feeds the result back
+ * into step() as an input, so the state machine stays pure.
+ */
+export type InternalInput = { kind: "ai_rewrite"; index: number; bullets: string[] | null };
+
+export type StepInput = InboundInput | InternalInput;
+
 /** Languages the bot can actually speak. Others fall back to English (and are still recorded). */
 export type UiLang = "en" | "zu";
 
@@ -27,6 +35,7 @@ export type State =
   | "EXP_PLACE"
   | "EXP_DATES"
   | "EXP_DESCRIPTION"
+  | "EXP_CONFIRM" // showing the AI-polished version: looks good / change it / keep mine
   | "EXP_MORE"
   // skills
   | "SKILLS"
@@ -65,7 +74,9 @@ export interface Experience {
   title: string;
   place: string;
   dates: string;
-  description: string;
+  description: string; // what the user typed
+  /** AI-polished CV bullets, one per line. Set only if the user accepted them; otherwise the raw description is used. */
+  descriptionPolished?: string | null;
 }
 
 export interface Reference {
@@ -110,6 +121,8 @@ export type Effect =
   | { type: "saveLanguage" }
   | { type: "saveSection"; section: Section }
   | { type: "completed" }
+  /** Ask the engine to polish experience[index] with the AI, then call step() again with an `ai_rewrite` input. */
+  | { type: "rewriteExperience"; index: number }
   | { type: "deleteUser"; waId: string };
 
 export interface StepResult {
