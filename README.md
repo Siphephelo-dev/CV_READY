@@ -111,7 +111,12 @@ In the simulator, type a number to tap a button. `/voice` sends a fake voice not
 ### 2. Redis
 ```bash
 docker compose up -d      # Redis on localhost:6379
+npm test                  # now also runs the Redis session store tests (skipped when Redis is not running)
 ```
+If Docker says the port is "not available" or "forbidden", Windows has probably reserved it
+(check: `netsh interface ipv4 show excludedportrange protocol=tcp`). Pick a free port, e.g. `REDIS_PORT=16379`,
+and set `REDIS_URL=redis://localhost:16379` in `.env`.
+
 For hosting later, any managed Redis works (e.g. Upstash, Redis Cloud). Set `REDIS_URL`.
 
 ### 3. Meta app + test number

@@ -2,7 +2,9 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      # Local only (no password). Set REDIS_PORT in .env if 6379 is taken or reserved on your machine,
+      # e.g. Windows/Hyper-V often reserves it: check with `netsh interface ipv4 show excludedportrange protocol=tcp`.
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
